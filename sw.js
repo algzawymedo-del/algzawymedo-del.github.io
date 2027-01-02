@@ -1,5 +1,5 @@
 /* سنتر التوفير — offline cache */
-var CACHE = 'tawfeer-v2';
+var CACHE = 'tawfeer-v3';
 var ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png'];
 
