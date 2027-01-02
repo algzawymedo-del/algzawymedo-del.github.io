@@ -716,12 +716,10 @@ function expItemsOf(e){
 }
 function sumOf(e){
   e=e||{};
-  var o={cash:+e.cash||0,vf:+e.vf||0,insta:+e.insta||0,wu:+e.wu||0,sys:+e.sys||0,ext:+e.ext||0,exp:expOf(e)};
+  var o={cash:+e.cash||0,vf:+e.vf||0,insta:+e.insta||0,wu:+e.wu||0,exp:expOf(e)};
   o.income=o.cash+o.vf+o.insta+o.wu;
-  o.match=o.sys+o.ext;
-  o.diff=o.income-o.match;
-  o.net=o.diff-o.exp;
-  ['cash','vf','insta','wu','sys','ext','exp','income','match','diff','net'].forEach(function(k){o[k]=Math.round(o[k]*100)/100;});
+  o.net=o.income-o.exp;
+  ['cash','vf','insta','wu','exp','income','net'].forEach(function(k){o[k]=Math.round(o[k]*100)/100;});
   return o;
 }
 function diffInfo(d){
@@ -730,32 +728,29 @@ function diffInfo(d){
   return {t:'عجز',c:'#ff8a8a'};
 }
 function dayTotals(date,brs){
-  var o={cash:0,vf:0,insta:0,wu:0,sys:0,ext:0,exp:0,income:0,match:0,diff:0,net:0,count:0};
+  var o={cash:0,vf:0,insta:0,wu:0,exp:0,income:0,net:0,count:0};
   brs.forEach(function(b){
     var e=dailyGet(date,b);if(!e)return;
     var x=sumOf(e);o.count++;
-    ['cash','vf','insta','wu','sys','ext','exp','income','match','diff','net'].forEach(function(k){o[k]+=x[k];});
+    ['cash','vf','insta','wu','exp','income','net'].forEach(function(k){o[k]+=x[k];});
   });
-  ['cash','vf','insta','wu','sys','ext','exp','income','match','diff','net'].forEach(function(k){o[k]=Math.round(o[k]*100)/100;});
+  ['cash','vf','insta','wu','exp','income','net'].forEach(function(k){o[k]=Math.round(o[k]*100)/100;});
   return o;
 }
 function ledgerHTML(v,e){
   var inc=[['نقدي',v.cash],['فودافون كاش',v.vf],['إنستا باي',v.insta],['ويسترن يونيون',v.wu]];
-  var mat=[['فواتير السيستم',v.sys],['فواتير الخارج (ورقي)',v.ext]];
-  var d=diffInfo(v.diff),h='';
-  h+='<div class="grp">الطرف الأول — الوارد</div>';
+  var items=expItemsOf(e),h='';
+  h+='<div class="grp">الوارد</div>';
   inc.forEach(function(r){h+='<div class="led"><span class="k">'+r[0]+'</span><span class="v">'+money(r[1])+'</span></div>';});
   h+='<div class="led sum"><span class="k">إجمالي الوارد</span><span class="v">'+money(v.income)+' ج.م</span></div>';
-  h+='<div class="grp">الطرف الثاني — المقابل</div>';
-  mat.forEach(function(r){h+='<div class="led"><span class="k">'+r[0]+'</span><span class="v">'+money(r[1])+'</span></div>';});
-  h+='<div class="led sum"><span class="k">إجمالي المقابل</span><span class="v">'+money(v.match)+' ج.م</span></div>';
-  h+='<div class="led diff"><span class="k">الفرق</span><span class="v" style="color:'+d.c+'">'+d.t+' · '+money(Math.abs(v.diff))+' ج.م</span></div>';
-  h+='<div class="led"><span class="k">المصاريف</span><span class="v" style="color:var(--amber)">'+money(v.exp)+'</span></div>';
-  var items=expItemsOf(e);
+  h+='<div class="grp">المصاريف</div>';
   if(items.length){
-    h+='<div class="explist">'+items.map(function(x){return '<div class="expitem"><span>'+esc(x.d||'بند')+'</span><b>'+money(x.a)+' ج.م</b></div>';}).join('')+'</div>';
+    items.forEach(function(x){h+='<div class="led"><span class="k">'+esc(x.d||'بند')+'</span><span class="v" style="color:var(--amber)">'+money(x.a)+'</span></div>';});
+  }else{
+    h+='<div class="mini" style="padding:2px 0 6px">مفيش بنود مصاريف.</div>';
   }
-  h+='<div class="led sum net'+(v.net<0?' neg':'')+'"><span class="k">الصافي بعد المصاريف</span><span class="v">'+money(v.net)+' ج.م</span></div>';
+  h+='<div class="led sum"><span class="k">إجمالي المصاريف</span><span class="v" style="color:var(--amber)">'+money(v.exp)+' ج.م</span></div>';
+  h+='<div class="led sum net'+(v.net<0?' neg':'')+'"><span class="k">الصافي</span><span class="v">'+money(v.net)+' ج.م</span></div>';
   return h;
 }
 function mergeExpItems(date,brs){
@@ -817,14 +812,11 @@ function dailySheet(date,br){
   var v=function(k){return (e[k]==null||e[k]==='')?'':e[k];};
   openSheet('<div class="sheetHead"><h3>يومية '+esc(br)+'</h3><button class="icobtn" data-act="closeSheet" aria-label="إغلاق">'+xIco()+'</button></div>'+
   '<div class="mini" style="margin:-8px 0 12px">'+fmtDate(date)+' · '+dayName(date)+'</div>'+
-  '<div class="grp">الطرف الأول — الوارد</div>'+
+  '<div class="grp">الوارد</div>'+
   '<div class="grid2"><div class="field"><label>نقدي</label><input id="f_cash" type="number" inputmode="decimal" min="0" step="10" value="'+v('cash')+'" placeholder="0"></div>'+
   '<div class="field"><label>فودافون كاش</label><input id="f_vf" type="number" inputmode="decimal" min="0" step="10" value="'+v('vf')+'" placeholder="0"></div></div>'+
   '<div class="grid2" style="margin-top:9px"><div class="field"><label>إنستا باي</label><input id="f_insta" type="number" inputmode="decimal" min="0" step="10" value="'+v('insta')+'" placeholder="0"></div>'+
   '<div class="field"><label>ويسترن يونيون</label><input id="f_wu" type="number" inputmode="decimal" min="0" step="10" value="'+v('wu')+'" placeholder="0"></div></div>'+
-  '<div class="grp">الطرف الثاني — المقابل</div>'+
-  '<div class="grid2"><div class="field"><label>فواتير السيستم</label><input id="f_sys" type="number" inputmode="decimal" min="0" step="10" value="'+v('sys')+'" placeholder="0"></div>'+
-  '<div class="field"><label>فواتير الخارج (ورقي)</label><input id="f_ext" type="number" inputmode="decimal" min="0" step="10" value="'+v('ext')+'" placeholder="0"></div></div>'+
   '<div class="grp">المصاريف — بند بند</div>'+
   '<div id="expList"></div>'+
   '<button class="btn ghost sm block" style="margin-top:2px" data-act="addExpItem">+ إضافة بند مصاريف</button>'+
@@ -832,25 +824,20 @@ function dailySheet(date,br){
   '<div class="field" style="margin-top:10px"><label>ملاحظة (اختياري)</label><input id="f_note" value="'+esc(e.note||'')+'" placeholder="أي ملاحظة على اليوم"></div>'+
   '<div class="card" style="margin:6px 0 0;background:rgba(172,252,0,.05);border-color:rgba(172,252,0,.22)">'+
     '<div class="led" style="border:0;padding:3px 0"><span class="k">إجمالي الوارد</span><span class="v" id="d_income">0</span></div>'+
-    '<div class="led" style="border:0;padding:3px 0"><span class="k">إجمالي المقابل</span><span class="v" id="d_match">0</span></div>'+
-    '<div class="led" style="border:0;padding:3px 0"><span class="k">الفرق</span><span class="v" id="d_diff">0</span></div>'+
-    '<div class="led" style="border:0;padding:3px 0"><span class="k">الصافي بعد المصاريف</span><span class="v" id="d_net" style="color:var(--neon)">0</span></div>'+
+    '<div class="led" style="border:0;padding:3px 0"><span class="k">إجمالي المصاريف</span><span class="v" id="d_exp" style="color:var(--amber)">0</span></div>'+
+    '<div class="led" style="border:0;padding:3px 0"><span class="k">الصافي</span><span class="v" id="d_net" style="color:var(--neon)">0</span></div>'+
   '</div>'+
   '<div class="sheetFoot"><button class="btn ghost" data-act="closeSheet">إلغاء</button><button class="btn primary" data-act="saveDaily" data-br="'+esc(br)+'" data-dt="'+date+'">حفظ اليومية</button></div>');
   renderExpList();
   setTimeout(function(){var n=$('#f_cash');if(n)n.focus();},150);
 }
 function dailyPreview(){
-  var ti=$('#d_income'),tm=$('#d_match'),tf=$('#d_diff'),n=$('#d_net');if(!ti||!tm||!tf||!n)return;
+  var ti=$('#d_income'),te=$('#d_exp'),n=$('#d_net');if(!ti||!te||!n)return;
   var o={};
-  ['cash','vf','insta','wu','sys','ext'].forEach(function(k){var el=$('#f_'+k);var x=parseFloat((el&&el.value)||'0');o[k]=isNaN(x)?0:x;});
-  o.exp=expTotalDraft();
-  var income=o.cash+o.vf+o.insta+o.wu,match=o.sys+o.ext,diff=income-match,net=diff-o.exp;
-  var d=diffInfo(diff);
+  ['cash','vf','insta','wu'].forEach(function(k){var el=$('#f_'+k);var x=parseFloat((el&&el.value)||'0');o[k]=isNaN(x)?0:x;});
+  var income=o.cash+o.vf+o.insta+o.wu,exp=expTotalDraft(),net=income-exp;
   ti.textContent=money(income)+' ج.م';
-  tm.textContent=money(match)+' ج.م';
-  tf.textContent=d.t+' · '+money(Math.abs(diff))+' ج.م';
-  tf.style.color=d.c;
+  te.textContent=money(exp)+' ج.م';
   n.textContent=money(net)+' ج.م';
   n.style.color=(net<0)?'#ff8a8a':'var(--neon)';
 }
@@ -937,12 +924,12 @@ function reportCSV(date){
   row('تقرير يومي — سنتر التوفير');
   row('التاريخ',fmtDate(date),dayName(date));
   row('');
-  row('اليومية','نقدي','فودافون كاش','إنستا باي','ويسترن يونيون','إجمالي الوارد','فواتير السيستم','فواتير الخارج (ورقي)','إجمالي المقابل','الفرق','الحالة','المصاريف','الصافي');
+  row('اليومية','نقدي','فودافون كاش','إنستا باي','ويسترن يونيون','إجمالي الوارد','إجمالي المصاريف','الصافي');
   BRANCHES.forEach(function(b){
     var x=R.branches[b],e=x.daily||{};
-    row(b,num(e.cash),num(e.vf),num(e.insta),num(e.wu),num(x.sum.income),num(e.sys),num(e.ext),num(x.sum.match),num(x.sum.diff),diffInfo(x.sum.diff).t,num(e.exp),num(x.sum.net));
+    row(b,num(e.cash),num(e.vf),num(e.insta),num(e.wu),num(x.sum.income),num(x.sum.exp),num(x.sum.net));
   });
-  row('إجمالي الفرعين',num(R.daily.cash),num(R.daily.vf),num(R.daily.insta),num(R.daily.wu),num(R.daily.income),num(R.daily.sys),num(R.daily.ext),num(R.daily.match),num(R.daily.diff),diffInfo(R.daily.diff).t,num(R.daily.exp),num(R.daily.net));
+  row('إجمالي الفرعين',num(R.daily.cash),num(R.daily.vf),num(R.daily.insta),num(R.daily.wu),num(R.daily.income),num(R.daily.exp),num(R.daily.net));
   row('');
   row('');
   row('تفاصيل المصاريف','الفرع','الوصف','المبلغ');
@@ -992,13 +979,12 @@ function reportLines(date){
     var x=R.branches[b];
     if(!x.daily){L.push(b+': لسه مسجلتش');return;}
     L.push(b+':');
-    L.push('  الطرف الأول (الوارد): نقدي '+money(x.daily.cash)+' · فودافون '+money(x.daily.vf)+' · إنستا '+money(x.daily.insta)+' · ويسترن '+money(x.daily.wu)+' = '+money(x.sum.income)+' ج.م');
-    L.push('  الطرف الثاني (المقابل): فواتير السيستم '+money(x.daily.sys)+' · فواتير الخارج '+money(x.daily.ext)+' = '+money(x.sum.match)+' ج.م');
+    L.push('  الوارد: نقدي '+money(x.daily.cash)+' · فودافون '+money(x.daily.vf)+' · إنستا '+money(x.daily.insta)+' · ويسترن '+money(x.daily.wu)+' = '+money(x.sum.income)+' ج.م');
     var its=expItemsOf(x.daily);
     if(its.length)L.push('  المصاريف بند بند: '+its.map(function(z){return (z.d||'بند')+' '+money(z.a);}).join(' · ')+' = '+money(x.sum.exp)+' ج.م');
-    L.push('  الفرق: '+diffInfo(x.sum.diff).t+' '+money(Math.abs(x.sum.diff))+' ج.م · المصاريف '+money(x.sum.exp)+' · الصافي '+money(x.sum.net)+' ج.م');
+    L.push('  الصافي: '+money(x.sum.net)+' ج.م');
   });
-  L.push('إجمالي اليوم: وارد '+money(R.daily.income)+' · مقابل '+money(R.daily.match)+' · الفرق '+diffInfo(R.daily.diff).t+' '+money(Math.abs(R.daily.diff))+' · مصاريف '+money(R.daily.exp)+' · صافي '+money(R.daily.net)+' ج.م');
+  L.push('إجمالي اليوم: وارد '+money(R.daily.income)+' · مصاريف '+money(R.daily.exp)+' · صافي '+money(R.daily.net)+' ج.م');
   L.push('');
   L.push('— الحضور والغياب —');
   BRANCHES.forEach(function(b){
@@ -1198,7 +1184,7 @@ document.addEventListener('click',function(ev){
   if(act==='dailySheet'){dailySheet(ldDate,b.getAttribute('data-b'));return;}
   if(act==='saveDaily'){
     var sbr=b.getAttribute('data-br'),sdt=b.getAttribute('data-dt'),vals={};
-    ['cash','vf','insta','wu','sys','ext'].forEach(function(k){var el=$('#f_'+k);var x=parseFloat((el&&el.value)||'0');vals[k]=(isNaN(x)||x<0)?0:Math.round(x*100)/100;});
+    ['cash','vf','insta','wu'].forEach(function(k){var el=$('#f_'+k);var x=parseFloat((el&&el.value)||'0');vals[k]=(isNaN(x)||x<0)?0:Math.round(x*100)/100;});
     var ent=dailyGet(sdt,sbr);
     if(!ent){ent={id:uid(),date:sdt,branch:sbr,created:todayStr()};state.daily.push(ent);}
     for(var vk in vals){if(vals.hasOwnProperty(vk))ent[vk]=vals[vk];}
