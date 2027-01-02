@@ -513,12 +513,14 @@ function ocrSuggest(ph){
     ocrBox('<span style="color:var(--amber)">'+(off?'محتاج نت أول مرة للقراءة التلقائية — اكتب المبلغ بنفسك.':'مش قادر أقرا الصورة — اكتب المبلغ بنفسك.')+'</span>');
   });
 }
+var FREE_LEAVE_DAYS=4;
 function payrollFor(emp,month){
   var dim=daysInMonth(month),present=0,absent=0,leave=0,marked=0,i,ds,st,rec;
   for(i=1;i<=dim;i++){ds=month+'-'+pad(i);rec=state.attendance[ds]||{};st=rec[emp.id];if(st==='present')present++;else if(st==='absent')absent++;else if(st==='leave')leave++;if(st)marked++;}
   var base=+emp.salary||0, days=state.settings.days||30, daily=base/days;
   var absDed=Math.round(absent*daily);
-  var leaveDed=state.settings.deductLeaves?Math.round(leave*daily):0;
+  var freeLeave=Math.min(leave,FREE_LEAVE_DAYS),paidLeave=Math.max(0,leave-FREE_LEAVE_DAYS);
+  var leaveDed=Math.round(paidLeave*daily);
   var adv=0;
   state.advances.forEach(function(a){if(a.empId===emp.id&&monthOf(a.date)===month)adv+=+a.amount||0;});
   adv=Math.round(adv);
@@ -526,7 +528,7 @@ function payrollFor(emp,month){
   state.withdrawals.forEach(function(w){var we=withdrawalEmp(w);if(we&&we.id===emp.id&&monthOf(w.date)===month)wdr+=+w.amount||0;});
   wdr=Math.round(wdr);
   var net=Math.round(base-absDed-leaveDed-adv-wdr);
-  return {dim:dim,present:present,absent:absent,leave:leave,marked:marked,daily:daily,absDed:absDed,leaveDed:leaveDed,adv:adv,wdr:wdr,net:net,base:base};
+  return {dim:dim,present:present,absent:absent,leave:leave,freeLeave:freeLeave,paidLeave:paidLeave,marked:marked,daily:daily,absDed:absDed,leaveDed:leaveDed,adv:adv,wdr:wdr,net:net,base:base};
 }
 function monthTotals(month){
   var t={base:0,absDed:0,leaveDed:0,adv:0,wdr:0,net:0,n:0};
@@ -683,13 +685,13 @@ function viewPayroll(){
   '<div class="datebar" style="margin-top:6px"><button class="icobtn" data-act="pmonth" data-d="-1" aria-label="الشهر السابق">'+chevR()+'</button>'+
   '<label class="datebig"><input type="month" id="payMonth" value="'+payMonth+'"><span class="d1">'+monthName(payMonth)+'</span><span class="d2">'+daysInMonth(payMonth)+' يوم في الشهر</span></label>'+
   '<button class="icobtn" data-act="pmonth" data-d="1" aria-label="الشهر التالي">'+chevL()+'</button></div></div>';
-  h+='<div class="totals"><div class="tot"><span>إجمالي الأساسي</span><b>'+money(t.base)+'</b></div><div class="tot"><span>خصم الغياب</span><b style="color:var(--amber)">'+money(t.absDed)+'</b></div><div class="tot"><span>سلف الشهر</span><b style="color:var(--amber)">'+money(t.adv)+'</b></div><div class="tot"><span>مسحوبات الشهر</span><b style="color:var(--amber)">'+money(t.wdr)+'</b></div><div class="tot big"><span>صافي المرتبات</span><b>'+money(t.net)+'</b></div></div>';
+  h+='<div class="totals"><div class="tot"><span>إجمالي الأساسي</span><b>'+money(t.base)+'</b></div><div class="tot"><span>خصم الغياب</span><b style="color:var(--amber)">'+money(t.absDed)+'</b></div><div class="tot"><span>خصم الإجازة</span><b style="color:var(--amber)">'+money(t.leaveDed)+'</b></div><div class="tot"><span>سلف الشهر</span><b style="color:var(--amber)">'+money(t.adv)+'</b></div><div class="tot"><span>مسحوبات الشهر</span><b style="color:var(--amber)">'+money(t.wdr)+'</b></div><div class="tot big"><span>صافي المرتبات</span><b>'+money(t.net)+'</b></div></div>';
   h+='<div class="row" style="margin:12px 0 4px;gap:8px"><button class="btn ghost neon sm" data-act="copySummary">نسخ ملخص الشهر</button><button class="btn ghost sm" data-act="settings">قواعد الحساب</button></div>';
   if(!list.length)return h+emptyHTML('مفيش موظفين لسه','ضيف الموظفين ومرتباتهم الأول','addEmp');
   list.forEach(function(e){
     var p=payrollFor(e,payMonth);
     h+='<div class="card"><div class="row between"><div><div class="ename">'+esc(e.name)+'</div><div class="emeta">'+esc(e.branch)+' · الأساسي '+money(p.base)+' ج.م</div></div><span class="pill">'+p.marked+'/'+p.dim+' يوم مسجّل</span></div>';
-    h+='<div class="pgrid"><div><span>حضور</span><b>'+p.present+'</b></div><div><span>غياب</span><b class="'+(p.absent?'warn':'')+'">'+p.absent+'</b></div><div><span>إجاز</span><b class="'+(p.leave?'warn':'')+'">'+p.leave+'</b></div></div>';
+    h+='<div class="pgrid"><div><span>حضور</span><b>'+p.present+'</b></div><div><span>غياب</span><b class="'+(p.absent?'warn':'')+'">'+p.absent+'</b></div><div><span>إجاز</span><b class="'+(p.paidLeave?'warn':'')+'">'+p.leave+(p.paidLeave?' <small style="font-size:9px">('+p.paidLeave+' خصم)</small>':'')+'</b></div></div>';
     h+='<div class="pgrid" style="grid-template-columns:repeat(4,1fr)"><div><span>خصم غياب</span><b class="'+(p.absDed?'warn':'')+'">'+money(p.absDed)+'</b></div><div><span>خصم إجاز</span><b class="'+(p.leaveDed?'warn':'')+'">'+money(p.leaveDed)+'</b></div><div><span>سلف</span><b class="'+(p.adv?'warn':'')+'">'+money(p.adv)+'</b></div><div><span>مسحوبات</span><b class="'+(p.wdr?'warn':'')+'">'+money(p.wdr)+'</b></div></div>';
     h+='<div class="netline"><span class="k">صافي المرتب</span><span class="v'+(p.net<0?' neg':'')+'">'+money(p.net)+' <small>ج.م</small></span></div></div>';
   });
@@ -1054,7 +1056,7 @@ function settingsSheet(){
   openSheet('<div class="sheetHead"><h3>الإعدادات والنسخة الاحتياطية</h3><button class="icobtn" data-act="closeSheet" aria-label="إغلاق">'+xIco()+'</button></div>'+
   '<div class="field"><label>أيام الشهر لقسمة المرتب اليومي</label><input id="f_days" type="number" inputmode="numeric" min="1" max="31" value="'+state.settings.days+'"></div>'+
   '<div class="mini" style="margin:-4px 0 14px">الخصم اليومي = المرتب ÷ عدد الأيام. الافتراضي 30.</div>'+
-  '<div class="sw"><div><div class="t">خصم أيام الإجازة من المرتب</div><div class="d">مقفول: الإجازة بتتسجل ومش بتتخصم</div></div><button class="toggle '+(state.settings.deductLeaves?'on':'')+'" id="f_deduct" data-act="toggleDeduct" aria-label="خصم الإجازة"></button></div>'+
+  '<div class="sw" style="border-bottom:0"><div><div class="t">قاعدة الإجازة</div><div class="d">أول ٤ أيام إجاز في الشهر مش بتتخصم، والزيادة بتتخصم بقيمة اليوم</div></div><span class="pill neon">٤ أيام مسموحة</span></div>'+
   '<div class="row" style="margin:16px 0 8px;gap:8px"><button class="btn ghost neon" style="flex:1" data-act="backup">نسخة احتياطية</button><button class="btn ghost" style="flex:1" data-act="restore">استعادة</button></div>'+
   '<div class="mini" style="margin-bottom:14px">النسخة الاحتياطية ملف JSON بيتنزل على الجهاز. خزّنه في واتساب أو درايف لو هتغيّر التليفون.</div>'+
   '<button class="btn danger block" data-act="wipe">مسح كل البيانات</button>'+
@@ -1139,7 +1141,7 @@ function fallbackCopy(txt,ok){
 function copySummary(){
   var t=monthTotals(payMonth),lines=['مرتبات '+monthName(payMonth)+' — سنتر التوفير',''];
   activeEmps().forEach(function(e){var p=payrollFor(e,payMonth);
-    lines.push(e.name+' ('+e.branch+') · الأساسي '+money(p.base)+' · حضور '+p.present+' · غياب '+p.absent+' · إجاز '+p.leave+' · خصم '+money(p.absDed+p.leaveDed)+' · سلف '+money(p.adv)+' · مسحوبات '+money(p.wdr)+' · الصافي '+money(p.net));});
+    lines.push(e.name+' ('+e.branch+') · الأساسي '+money(p.base)+' · حضور '+p.present+' · غياب '+p.absent+' (خصم '+money(p.absDed)+') · إجاز '+p.leave+' (مسموح '+p.freeLeave+'، خصم '+money(p.leaveDed)+') · سلف '+money(p.adv)+' · مسحوبات '+money(p.wdr)+' · الصافي '+money(p.net));});
   lines.push('');lines.push('الإجمالي: أساسي '+money(t.base)+' ج.م · مسحوبات '+money(t.wdr)+' ج.م · صافي '+money(t.net)+' ج.م');
   copyText(lines.join('\n'),function(){toast('تم نسخ ملخص الشهر');});
 }
